@@ -1,0 +1,43 @@
+name: Screenshots
+
+# App Store screenshots: builds the Debug app for the iPhone 17 Pro simulator and launches it with `-shot N`
+# (ios/OPUlation/App/Ritual.swift stages each moment from real keys, her brain and his circuit). 1206 x 2622 PNGs
+# come back as the "screenshots" artifact. Runs by hand.
+on: workflow_dispatch
+
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick a simulator
+        id: sim
+        run: |
+          xcrun simctl list devices available
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for r,v in d.items() if 'iOS' in r for x in v if x['name']=='iPhone 17 Pro']; print(c[-1]['udid'])")
+          echo "udid=$UDID" >> $GITHUB_OUTPUT
+      - name: Build for the simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project OPUlation.xcodeproj -scheme OPUlation -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -30
+      - name: Take the screenshots
+        run: |
+          U=${{ steps.sim.outputs.udid }}
+          APP=$(find ios/build/Build/Products -name 'OPUlation.app' -maxdepth 3 | head -1)
+          xcrun simctl boot $U || true; xcrun simctl bootstatus $U -b
+          xcrun simctl ui $U appearance dark
+          xcrun simctl status_bar $U override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100
+          xcrun simctl install $U "$APP"
+          mkdir -p shots
+          for n in 1 2 3 4 5; do
+            xcrun simctl terminate $U com.samuelling.opulation || true
+            xcrun simctl launch $U com.samuelling.opulation -shot $n
+            sleep 14
+            xcrun simctl io $U screenshot shots/opulation-$n.png
+          done
+          sips -g pixelWidth -g pixelHeight shots/*.png
+      - uses: actions/upload-artifact@v4
+        with: { name: screenshots, path: shots }

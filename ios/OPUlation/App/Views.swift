@@ -8,12 +8,22 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             Theme.ground.ignoresSafeArea()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    header
-                    if ritual.phase == .setup { SetupView(ritual: ritual) } else { RitualView(ritual: ritual) }
-                    Button("How to mate") { showHow = true }.foregroundStyle(Theme.muted).font(.footnote)
-                }.padding(18)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        header
+                        if ritual.phase == .setup { SetupView(ritual: ritual) } else { RitualView(ritual: ritual) }
+                        Button("How to mate") { showHow = true }.foregroundStyle(Theme.muted).font(.footnote).id("end")
+                    }.padding(18)
+                }
+                #if DEBUG
+                .task {
+                    guard let n = Ritual.shot else { return }
+                    await ritual.stageShot(n)
+                    if n == 4 { try? await Task.sleep(nanoseconds: 400_000_000); proxy.scrollTo("end", anchor: .bottom) }
+                    if n == 5 { showHow = true }
+                }
+                #endif
             }
         }
         .preferredColorScheme(.dark)

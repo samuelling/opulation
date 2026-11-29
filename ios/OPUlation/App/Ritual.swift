@@ -225,3 +225,68 @@ import AVFoundation
     }
     func send(_ item: NestItem) { guard let ch = channel, !finished else { return }; items.append(ch.send(item)) }
 }
+
+#if DEBUG
+// App Store screenshots only: launch with `-shot N` to stage one moment of the ritual from real keys, her real brain
+// and his real circuit, with no camera, microphone or network. Not compiled into release builds.
+extension Ritual {
+    static var shot: Int? { let n = UserDefaults.standard.integer(forKey: "shot"); return n > 0 ? n : nil }
+    func stageShot(_ n: Int) async {
+        while brainData == nil || male == nil { await sleep(0.1) }
+        guard let D = brainData, let m = male else { return }
+        let her = Pair.female(flags: [.relay, .multipeer])
+        guard let face = Pair.parseFace(her.face), let keys = try? Pair.derive(Pair.male(face: face)) else { return }
+        let sy = KeySong.symbols(keys.song)
+        switch n {
+        case 1:
+            role = .male; gift = "Meet me under the fig tree at dusk."
+        case 2:
+            role = .female; phase = .ritual; set("orient"); faceBits = FlyCode.facetBits(her.face)
+            caption = "She waits to be seen."; air = "waiting…"
+            todo = "Brightness up; hold this screen toward his camera. Then keep the phones close and quiet while he sings."
+        case 3:
+            role = .male; phase = .ritual; set("sing")
+            caption = "He extends one wing and sings: sine song, then pulse song. The song is the check that the keys they swapped are really theirs."
+            todo = "Keep your phone near hers and stay quiet."; air = "singing (3.7 s)…"
+            await judge(symbols: sy, expected: sy, seed: keys.seed, fast: true)
+            let sch = KeySong.schedule(sy, D.M), tick = D.M.song.tick
+            var pi = 0, t = 0.0
+            while t < 3 {
+                t += 1 / 60; var pulse = false
+                while pi < sch.pulses.count && Double(sch.pulses[pi].t) * tick <= t { pi += 1; pulse = true }
+                let hum = sch.hums.contains { t >= Double($0.t0) * tick && t < Double($0.t1) * tick }
+                m.step(1 / 60, sees: 1, tastes: 0.4, singing: true, pulse: pulse, hum: hum)
+                if pulse && t > 1.6 { break }
+            }
+            maleTick &+= 1
+        case 4:
+            role = .female; phase = .ritual; set("mate")
+            await judge(symbols: sy, expected: sy, seed: keys.seed, fast: true)
+            nestOpen = true; done = true; air = "mated"
+            caption = "Mated. The nest is open."; todo = "You're in. Chat and drop photos or files below. Leaving ends it."
+            nestStatus = "direct, phone to phone · end-to-end encrypted · kept nowhere"
+            sys = ["She accepted. This lasts as long as you both do."]
+            items = [NestItem(id: 1, incoming: true, kind: "note", name: "note", type: "text/plain", data: Data("You sang beautifully. 64 notes out of 64.".utf8)),
+                     NestItem(id: 2, incoming: false, kind: "note", name: "note", type: "text/plain", data: Data("I practised. Here's the spot I meant:".utf8)),
+                     NestItem(id: 3, incoming: false, kind: "photo", name: "fig.jpg", type: "image/jpeg", data: Self.postcard()),
+                     NestItem(id: 4, incoming: true, kind: "file", name: "dusk-playlist.m3u", type: "audio/x-mpegurl", data: Data(repeating: 32, count: 2_340))]
+        default: break
+        }
+    }
+    /** a drawn postcard (no real photo): a fig tree on a hill at dusk */
+    static func postcard() -> Data {
+        let r = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 600))
+        return r.jpegData(withCompressionQuality: 0.9) { c in
+            let g = c.cgContext, cs = CGColorSpaceCreateDeviceRGB()
+            let sky = CGGradient(colorsSpace: cs, colors: [UIColor(red: 0.30, green: 0.08, blue: 0.24, alpha: 1).cgColor, UIColor(red: 1, green: 0.55, blue: 0.45, alpha: 1).cgColor, UIColor(red: 1, green: 0.80, blue: 0.50, alpha: 1).cgColor] as CFArray, locations: [0, 0.65, 1])!
+            g.drawLinearGradient(sky, start: .zero, end: CGPoint(x: 0, y: 600), options: [])
+            UIColor(red: 1, green: 0.93, blue: 0.75, alpha: 1).setFill(); g.fillEllipse(in: CGRect(x: 560, y: 300, width: 150, height: 150))
+            UIColor(red: 0.16, green: 0.04, blue: 0.11, alpha: 1).setFill()
+            let hill = UIBezierPath(); hill.move(to: CGPoint(x: 0, y: 600)); hill.addLine(to: CGPoint(x: 0, y: 470))
+            hill.addCurve(to: CGPoint(x: 900, y: 500), controlPoint1: CGPoint(x: 250, y: 380), controlPoint2: CGPoint(x: 600, y: 440)); hill.addLine(to: CGPoint(x: 900, y: 600)); hill.fill()
+            let trunk = UIBezierPath(); trunk.move(to: CGPoint(x: 300, y: 430)); trunk.addCurve(to: CGPoint(x: 330, y: 250), controlPoint1: CGPoint(x: 315, y: 380), controlPoint2: CGPoint(x: 300, y: 300)); trunk.lineWidth = 22; UIColor(red: 0.16, green: 0.04, blue: 0.11, alpha: 1).setStroke(); trunk.stroke()
+            for (x, y, w) in [(250.0, 170.0, 170.0), (330.0, 150.0, 190.0), (210.0, 230.0, 150.0), (360.0, 220.0, 160.0), (290.0, 120.0, 130.0)] { g.fillEllipse(in: CGRect(x: x - w / 2, y: y - w / 3, width: w, height: w * 0.66)) }
+        }
+    }
+}
+#endif
